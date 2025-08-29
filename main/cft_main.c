@@ -14,7 +14,8 @@ void app_main(void)
     
     while(1) {
 		http_post_with_bearer_json();
-		vTaskDelay(60000 / portTICK_PERIOD_MS);
+		vTaskDelay(300000 / portTICK_PERIOD_MS); // каждые 5 минут
+		//vTaskDelay(15000 / portTICK_PERIOD_MS); // каждые 15 секунд
 	}
     
 }

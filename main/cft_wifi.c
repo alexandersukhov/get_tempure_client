@@ -1,7 +1,7 @@
 #include "cft_wifi.h"
 
 static const char *TAG = "HTTP_CLIENT";
-static const char *BEARER_TOKEN = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3NTYwNDYwNTcsImlhdCI6MTc1NjAzMTY1NywiaWQiOjF9.60D3raSYExosEetDRiBH0u0T4-74VcLZ4aktv5x2dDE";
+static const char *BEARER_TOKEN = CONFIG_ESP_DATA_TOKEN;
 
 void wifi_init_sta(void)
 {
@@ -14,8 +14,8 @@ void wifi_init_sta(void)
 
     wifi_config_t wifi_config = {
         .sta = {
-            .ssid = "ASUS",
-            .password = "12345556",
+            .ssid = CONFIG_ESP_WIFI_SSID,
+            .password = CONFIG_ESP_WIFI_PASSWORD,
         },
     };
 
@@ -96,19 +96,24 @@ void http_post_with_bearer_json(void)
 	//устанавливаем тип сенсора DHT22
 	dht_sensor_type_t sensor_type = DHT_TYPE_AM2301;
 	//25 пин
-    gpio_num_t gpio_num = 25;
+    gpio_num_t gpio_num25 = 25;
+    gpio_num_t gpio_num26 = 26;
     
-	float humidity = 0, temperature = 0;
+	float humidity25 = 0, temperature25 = 0;
+	float humidity26 = 0, temperature26 = 0;
 
     // читаем данные с сенсора и пишем в переменные, объявленные выше
-    esp_err_t result = dht_read_float_data(sensor_type, gpio_num, &humidity, &temperature);
-    if (result == ESP_OK)
+    esp_err_t result25 = dht_read_float_data(sensor_type, gpio_num25, &humidity25, &temperature25);
+    esp_err_t result26 = dht_read_float_data(sensor_type, gpio_num26, &humidity26, &temperature26);
+    
+    if (result25 == ESP_OK && result26 == ESP_OK)
         {
-            ESP_LOGI(TAG, "Humidity: %.2f%% Temperature: %.2f°C", humidity, temperature);
+            ESP_LOGI(TAG, "Humidity25: %.2f%% Temperature25: %.2f°C", humidity25, temperature25);
+            ESP_LOGI(TAG, "Humidity26: %.2f%% Temperature26: %.2f°C", humidity26, temperature26);
         }
     else
         {
-            ESP_LOGE(TAG, "Failed to read sensor data: %s", esp_err_to_name(result));
+            ESP_LOGE(TAG, "Failed to read sensor data: %s or %s", esp_err_to_name(result25), esp_err_to_name(result26));
         }
 
     vTaskDelay(pdMS_TO_TICKS(2000)); // Delay for 2 seconds
@@ -116,32 +121,37 @@ void http_post_with_bearer_json(void)
 	
 	
 	//добавляем время, температуру и влажность в post_data
-    snprintf(post_data, sizeof(post_data), "{\"time\": \"%s\",\"temperature\": \"%.2f\",\"humidity\": \"%.2f\"}", strftime_buf, temperature, humidity);
+    snprintf(
+		post_data, sizeof(post_data), 
+    	"{\"time\": \"%s\",\"temperature\": \"%.2f\",\"humidity\": \"%.2f\"}", 
+    	strftime_buf, (temperature25+temperature26)/2, 
+    	(humidity25+humidity26)/2
+    );
     
-	//ESP_LOGI(TAG, "post data created");
+	ESP_LOGI(TAG, "post data created");
 	
     esp_http_client_config_t config = {
-        .url = "http://192.168.1.31:6200/measurements",
+        .url = CONFIG_ESP_DATA_URL,
         .event_handler = http_event_handler,
         .method = HTTP_METHOD_POST,
     };
 
-	//ESP_LOGI(TAG, "config created");
+	ESP_LOGI(TAG, "config created");
 	
     esp_http_client_handle_t client = esp_http_client_init(&config);
 
-	//ESP_LOGI(TAG, "client created");
+	ESP_LOGI(TAG, "client created");
 	
     // Устанавливаем заголовки
     esp_http_client_set_header(client, "Authorization", auth_header);
     esp_http_client_set_header(client, "Content-Type", "application/json");
 	
-	//ESP_LOGI(TAG, "headers created");
+	ESP_LOGI(TAG, "headers created");
 	
     // Устанавливаем тело запроса
     esp_http_client_set_post_field(client, post_data, strlen(post_data));
 
-	//ESP_LOGI(TAG, "headers post field");
+	ESP_LOGI(TAG, "headers post field");
 
     esp_err_t err = esp_http_client_perform(client);
     
