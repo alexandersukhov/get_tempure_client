@@ -12,13 +12,14 @@ void app_main(void)
     
     vTaskDelay(5000 / portTICK_PERIOD_MS);
     
-    /*
+    
     while(1) {
-		http_post_with_bearer_json();
+		//http_post_with_bearer_json();
+		http_get_fresh_token();
 		vTaskDelay(300000 / portTICK_PERIOD_MS); // каждые 5 минут
 		//vTaskDelay(15000 / portTICK_PERIOD_MS); // каждые 15 секунд
 	}
-    */
+   
     
     
 }

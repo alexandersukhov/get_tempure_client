@@ -2,6 +2,7 @@
 
 static const char *TAG = "HTTP_CLIENT";
 static const char *BEARER_TOKEN = CONFIG_ESP_DATA_TOKEN;
+static const char *token_TAG = "token handler";
 
 void wifi_init_sta(void)
 {
@@ -26,6 +27,44 @@ void wifi_init_sta(void)
     ESP_ERROR_CHECK(esp_wifi_connect());
 
     ESP_LOGI(TAG, "Wi-Fi connection initiated HOOOORAUU");
+}
+
+char *http_response_buffer = NULL;
+int response_len = 0;
+
+esp_err_t http_token_event_handler(esp_http_client_event_t *evt)
+{
+    switch (evt->event_id) {
+        case HTTP_EVENT_ON_DATA:
+            // При получении данных — добавляем в буфер
+            if (evt->data_len > 0) {
+                int new_len = response_len + evt->data_len;
+                char *new_buffer = (char *)realloc(http_response_buffer, new_len + 1);
+                if (new_buffer == NULL) {
+                    ESP_LOGE(TAG, "Не удалось выделить память");
+                    return ESP_FAIL;
+                }
+                http_response_buffer = new_buffer;
+                memcpy(http_response_buffer + response_len, evt->data, evt->data_len);
+                response_len = new_len;
+                http_response_buffer[response_len] = '\0'; // Завершаем строку
+            }
+            break;
+
+        case HTTP_EVENT_ON_FINISH:
+            // Сброс при завершении (если нужно повторить запрос)
+            break;
+
+        case HTTP_EVENT_ERROR:
+        case HTTP_EVENT_ON_HEADER:
+        case HTTP_EVENT_HEADER_SENT:
+        case HTTP_EVENT_ON_CONNECTED:
+        case HTTP_EVENT_DISCONNECTED:
+        case HTTP_EVENT_REDIRECT:
+            break;
+    }
+    ESP_LOGI(token_TAG, "char buffer with response---> %s", http_response_buffer);
+    return ESP_OK;
 }
 
 esp_err_t http_event_handler(esp_http_client_event_t *evt)
@@ -59,8 +98,37 @@ void sntp_notification(struct timeval *tv)
 
 void http_get_fresh_token(void) 
 {
+	if (http_response_buffer) {
+        free(http_response_buffer);
+        http_response_buffer = NULL;
+    }
 	
+	char *researcher_data = "{\"username\": \"oleg\",\"password\": \"oleg\"}";
+	
+	esp_http_client_config_t researcher_config = {
+        .url = "http://192.168.1.31:6100/token",
+        .event_handler = http_token_event_handler,
+        .method = HTTP_METHOD_POST,
+    };
+    
+    esp_http_client_handle_t researcher = esp_http_client_init(&researcher_config);
+    
+    esp_http_client_set_header(researcher, "Content-Type", "application/json");
+    
+    esp_http_client_set_post_field(researcher, researcher_data, strlen(researcher_data));
+    
+    esp_err_t err = esp_http_client_perform(researcher);
+    
+    if (err == ESP_OK) {
+        int status_code = esp_http_client_get_status_code(researcher);
+        ESP_LOGI(TAG, "SUCCESSFULLY SEND, CODE: %d", status_code);
+    } else {
+        ESP_LOGE(TAG, "ERROR!!!!!!!!!!: %s", esp_err_to_name(err));
+    }
+    esp_http_client_cleanup(researcher);
 }
+
+
 
 void http_post_with_bearer_json(void)
 {	

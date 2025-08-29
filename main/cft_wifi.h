@@ -3,6 +3,7 @@
 
 #include <string.h>
 #include <time.h>
+#include <stdlib.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "freertos/event_groups.h"
@@ -24,5 +25,6 @@
 
 void wifi_init_sta(void);
 void http_post_with_bearer_json(void);
+void http_get_fresh_token(void);
 
 #endif /* MAIN_WIFI_H_ */
