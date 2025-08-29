@@ -57,7 +57,10 @@ void sntp_notification(struct timeval *tv)
 	  };
 }
 
-void http_get_fresh_token(void) {}
+void http_get_fresh_token(void) 
+{
+	
+}
 
 void http_post_with_bearer_json(void)
 {	
