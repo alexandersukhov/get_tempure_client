@@ -10,14 +10,15 @@ void app_main(void)
 
     wifi_init_sta();
     
-    vTaskDelay(5000 / portTICK_PERIOD_MS);
+    //vTaskDelay(5000 / portTICK_PERIOD_MS);
     
     
     while(1) {
+		vTaskDelay(3000 / portTICK_PERIOD_MS);
 		http_post_with_bearer_json();
 		//http_get_fresh_token();
-		//vTaskDelay(300000 / portTICK_PERIOD_MS); // каждые 5 минут
-		vTaskDelay(60000 / portTICK_PERIOD_MS); // каждые 15 секунд
+		vTaskDelay(300000 / portTICK_PERIOD_MS); // каждые 5 минут
+		//vTaskDelay(60000 / portTICK_PERIOD_MS); // каждые 60 секунд
 	}
    
     

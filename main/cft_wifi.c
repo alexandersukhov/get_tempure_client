@@ -1,7 +1,6 @@
 #include "cft_wifi.h"
 
 static const char *TAG = "HTTP_CLIENT";
-static const char *token_TAG = "token handler";
 char access_token[138];
 
 void wifi_init_sta(void)
@@ -28,10 +27,6 @@ void wifi_init_sta(void)
 
     ESP_LOGI(TAG, "Wi-Fi connection initiated HOOOORAUU");
 }
-
-char *http_response_buffer = NULL;
-int response_len = 0;
-
 
 
 esp_err_t http_token_event_handler(esp_http_client_event_t *evt)
@@ -89,9 +84,11 @@ void http_get_fresh_token(void)
 	char *researcher_data = "{\"username\": \"oleg\",\"password\": \"oleg\"}";
 	
 	esp_http_client_config_t researcher_config = {
-        .url = "http://192.168.1.31:6100/token",
+        .url = CONFIG_ESP_AUTH_URL,
         .event_handler = http_token_event_handler,
         .method = HTTP_METHOD_POST,
+        .timeout_ms = 10000,
+        //.keep_alive_enable = true,
     };
     //ESP_LOGI("http_get_fresh_token", "2");
     esp_http_client_handle_t researcher = esp_http_client_init(&researcher_config);
@@ -102,6 +99,9 @@ void http_get_fresh_token(void)
     //ESP_LOGI("http_get_fresh_token", "5");
     esp_err_t err = esp_http_client_perform(researcher);
     //ESP_LOGI("http_get_fresh_token", "6");
+    
+    //vTaskDelay(pdMS_TO_TICKS(2000));
+    
     if (err == ESP_OK) {
         int status_code = esp_http_client_get_status_code(researcher);
         ESP_LOGI(TAG, "SUCCESSFULLY SEND, CODE: %d", status_code);
@@ -117,24 +117,18 @@ void http_get_fresh_token(void)
 
 void http_post_with_bearer_json(void)
 {	
-	http_get_fresh_token();
+    
+    //инициализация NTP севрера для синхронизации по времени  
+    
+    setenv("TZ", "MSK-3", 1);
+	tzset();
 		
-	//добавляем дату 
-    char post_data[256];
-    //const char *post_data = "{\"time\": \"556\",\"temperature\": \"556\",\"humidity\": \"556\"}";
-    
-    char auth_header[512];
-    snprintf(auth_header, sizeof(auth_header), "Bearer %s", access_token);
-    
-    //инициализация NTP севрера для синхронизации по времени  	
 	esp_sntp_setoperatingmode(ESP_SNTP_OPMODE_POLL);
 	esp_sntp_set_time_sync_notification_cb(sntp_notification);
 	esp_sntp_setservername(0, "pool.ntp.org");
 	esp_sntp_setservername(1, "time.nist.gov");
 	esp_sntp_init();
 	
-	setenv("TZ", "MSK-3", 1);
-	tzset();
 	
 	time_t now;
 	struct tm timeinfo;
@@ -151,6 +145,17 @@ void http_post_with_bearer_json(void)
 		
 	localtime_r(&now, &timeinfo);
 	strftime(strftime_buf, sizeof(strftime_buf), "%d.%m.%y - %H:%M:%S", &timeinfo);
+	
+	
+	//----get token
+	http_get_fresh_token();
+		
+	//добавляем дату 
+    char post_data[256];
+    //const char *post_data = "{\"time\": \"556\",\"temperature\": \"556\",\"humidity\": \"556\"}";
+    
+    char auth_header[512];
+    snprintf(auth_header, sizeof(auth_header), "Bearer %s", access_token);
 	
 	//-------------------------------------------------------------------------------------------------------------
 	//устанавливаем тип сенсора DHT22
@@ -176,7 +181,7 @@ void http_post_with_bearer_json(void)
             ESP_LOGE(TAG, "Failed to read sensor data: %s or %s", esp_err_to_name(result25), esp_err_to_name(result26));
         }
 
-    vTaskDelay(pdMS_TO_TICKS(2000)); // Delay for 2 seconds
+    //vTaskDelay(pdMS_TO_TICKS(2000)); // Delay for 2 seconds
 	
 	
 	
@@ -188,30 +193,32 @@ void http_post_with_bearer_json(void)
     	(humidity25+humidity26)/2
     );
     
-	ESP_LOGI(TAG, "post data created");
+	//ESP_LOGI(TAG, "post data created");
 	
     esp_http_client_config_t config = {
         .url = CONFIG_ESP_DATA_URL,
         .event_handler = http_event_handler,
         .method = HTTP_METHOD_POST,
+        .timeout_ms = 10000,
+        //.keep_alive_enable = true,
     };
 
-	ESP_LOGI(TAG, "config created");
+	//ESP_LOGI(TAG, "config created");
 	
     esp_http_client_handle_t client = esp_http_client_init(&config);
 
-	ESP_LOGI(TAG, "client created");
+	//ESP_LOGI(TAG, "client created");
 	
     // Устанавливаем заголовки
     esp_http_client_set_header(client, "Authorization", auth_header);
     esp_http_client_set_header(client, "Content-Type", "application/json");
 	
-	ESP_LOGI(TAG, "headers created");
+	//ESP_LOGI(TAG, "headers created");
 	
     // Устанавливаем тело запроса
     esp_http_client_set_post_field(client, post_data, strlen(post_data));
 
-	ESP_LOGI(TAG, "headers post field");
+	//ESP_LOGI(TAG, "headers post field");
 
     esp_err_t err = esp_http_client_perform(client);
     

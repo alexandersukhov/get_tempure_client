@@ -17,10 +17,16 @@ config ESP_DATA_TOKEN
     default ""
     help
 	WiFi password (WPA or WPA2) for the example to use.
-	
+
 config ESP_DATA_URL
     string "Data Container URL"
     default "http://192.168.1.31:6200/measurements"
+    help
+	WiFi password (WPA or WPA2) for the example to use.
+	
+config ESP_AUTH_URL
+    string "Auth Container URL"
+    default "http://192.168.1.31:6100/token"
     help
 	WiFi password (WPA or WPA2) for the example to use.
 endmenu
